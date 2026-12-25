@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ระบบจัดการสต็อกสินค้าเสื้อผ้า</title>
+<style>
+:root{--navy:#18243a;--blue:#4169e1;--bg:#f4f6fb;--muted:#778197;--line:#e7eaf1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#202b40}
+header{background:var(--navy);color:white;padding:22px max(18px,calc((100% - 1100px)/2));}
+header h1{margin:0;font-size:22px}header p{margin:5px 0 0;color:#c5cee0;font-size:13px}
+main{max-width:1100px;margin:24px auto;padding:0 16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+.stat,.panel{background:white;border:1px solid var(--line);border-radius:15px;padding:18px;box-shadow:0 3px 12px #1c2b4608}
+.stat span{font-size:13px;color:var(--muted)}.stat strong{display:block;font-size:27px;margin-top:5px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:14px}
+input{font:inherit;border:1px solid var(--line);border-radius:9px;padding:11px 12px;min-width:0;background:white}
+#search{flex:1;min-width:180px}
+button{font:inherit;border:0;border-radius:9px;padding:10px 14px;cursor:pointer;background:var(--blue);color:white;font-weight:600}
+button.secondary{background:#edf1fb;color:#34476f}button.danger{background:#fff0f0;color:#bd4141}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:13px 10px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--muted);font-weight:600;background:#fafbfe}
+.pill{display:inline-block;border-radius:20px;padding:4px 9px;font-size:12px;background:#e9f8ef;color:#24814b}.low{background:#fff2df;color:#a8640a}
+.actions{display:flex;gap:6px;flex-wrap:wrap}.empty{text-align:center;color:var(--muted);padding:35px}
+.modal{position:fixed;inset:0;background:#101a2c88;display:none;align-items:center;justify-content:center;padding:16px}.modal.show{display:flex}
+.dialog{background:white;border-radius:16px;padding:22px;width:min(100%,420px)}.dialog h2{margin:0 0 16px;font-size:19px}
+.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:13px;color:var(--muted)}.field input{width:100%}
+.dialog-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+[hidden]{display:none!important}.login{max-width:380px;margin:40px auto}.login h2{margin:0;font-size:19px}.login button{width:100%}
+.error{color:#bd4141;font-size:13px;min-height:1em}.userbar{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:12px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.step{width:64px;padding:7px}.note{font-size:12px;color:var(--muted);margin-top:12px}
+@media(max-width:650px){.stats{gap:8px}.stat{padding:13px}.stat strong{font-size:22px}th,td{padding:10px 7px;font-size:12px}.wide-hide{display:none}.actions button{padding:7px 9px;font-size:12px}}
+@media(max-width:650px){input,input.step{font-size:16px}table,tbody,tr,td{display:block}thead{display:none}tr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px;border-bottom:1px solid var(--line)}td{border:0;padding:0;font-size:14px}td:first-child{flex:1;min-width:0;overflow-wrap:anywhere}td:nth-child(2)::before{content:"เหลือ "}td:last-child{width:100%}.actions button{min-width:44px;min-height:44px}}
+.thumb{width:64px;height:64px;object-fit:cover;border-radius:9px;display:block;margin-bottom:6px}#preview{width:120px;height:120px;object-fit:cover;border-radius:9px}
+</style>
+</head>
+<body>
+<header><h1>👕 ระบบจัดการสต็อกสินค้าเสื้อผ้า</h1><p>จัดการสินค้าเข้า–ออก และตรวจสอบจำนวนคงเหลือได้ในที่เดียว</p></header>
+<main>
+<form id="login" class="panel login" hidden><h2>เข้าสู่ระบบ</h2>
+ <div class="field"><label for="email">อีเมล</label><input id="email" type="email" autocomplete="username" required></div>
+ <div class="field"><label for="pass">รหัสผ่าน</label><input id="pass" type="password" autocomplete="current-password" required></div>
+ <p class="error" id="loginError"></p><button>เข้าสู่ระบบ</button></form>
+<p class="error" id="appError"></p>
+<div id="app" hidden>
+<div class="userbar"><span id="who"></span><button class="secondary" id="migrate" hidden>ย้ายข้อมูลเดิมในเครื่องนี้ขึ้นระบบ</button><button class="secondary" id="logout">ออกจากระบบ</button></div>
+<section class="stats">
+ <div class="stat"><span>รายการสินค้าทั้งหมด</span><strong id="items">0</strong></div>
+ <div class="stat"><span>จำนวนสินค้าคงเหลือ</span><strong id="units">0</strong></div>
+ <div class="stat"><span>สินค้าใกล้หมด (5 ชิ้นหรือน้อยกว่า)</span><strong id="low">0</strong></div>
+</section>
+<div class="toolbar"><input id="search" placeholder="ค้นหาชื่อสินค้า..."><button id="add">＋ เพิ่มสินค้า</button></div>
+<section class="panel" style="padding:0;overflow:hidden">
+ <table><thead><tr><th>ชื่อสินค้า</th><th>จำนวนคงเหลือ</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody id="rows"></tbody></table>
+ <div id="empty" class="empty">ยังไม่มีสินค้า กด “เพิ่มสินค้า” เพื่อเริ่มต้น</div>
+</section>
+<p class="note">ใส่จำนวนในช่องก่อนกด ＋ หรือ － ได้ ข้อมูลอัปเดตพร้อมกันทุกเครื่อง</p>
+</div>
+</main>
+<div class="modal" id="modal"><div class="dialog"><h2 id="modalTitle">เพิ่มสินค้า</h2>
+ <div class="field"><label>ชื่อสินค้า</label><input id="name" placeholder="เช่น เสื้อยืดสีดำ"></div>
+ <div class="field"><label>จำนวนสินค้า</label><input id="qty" type="number" min="0" step="1" placeholder="0"></div>
+ <div class="field"><label for="price">ราคา (บาท) ไม่ใส่ก็ได้</label><input id="price" type="number" min="0" step="any" inputmode="decimal"></div>
+ <div class="field"><label for="photo">รูปเสื้อ</label><input id="photo" type="file" accept="image/*"><img id="preview" alt="ตัวอย่างรูปเสื้อ" hidden></div>
+ <div class="dialog-actions"><button class="secondary" id="cancel">ยกเลิก</button><button id="saveBtn">บันทึก</button></div>
+</div></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ▼▼ วางค่าจาก Firebase Console ตรงนี้ ▼▼
+const firebaseConfig={
+  apiKey:"AIzaSyCmoG_PzbkQlwpsUQMwkuURlJ3O6XY7abI",
+  authDomain:"clothing-stock.firebaseapp.com",
+  projectId:"clothing-stock",
+  storageBucket:"clothing-stock.firebasestorage.app",
+  messagingSenderId:"125742983576",
+  appId:"1:125742983576:web:b83012ae2eb37991c663ed"
+};
+// ▲▲
+
+const $=id=>document.getElementById(id);
+const fb=initializeApp(firebaseConfig), auth=getAuth(fb), db=getFirestore(fb), col=collection(db,'products');
+let products=[], editId=null, editQty=0, stop=null;
+const fail=e=>{console.error(e);$('appError').textContent=e.code==='permission-denied'?'บัญชีนี้ไม่มีสิทธิ์ใช้งาน':'ทำรายการไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'};
+const old=()=>{try{return JSON.parse(localStorage.getItem('clothesStockV2')||'[]')}catch{return[]}};
+
+onAuthStateChanged(auth,user=>{
+ if(stop){stop();stop=null}
+ $('login').hidden=!!user;$('app').hidden=!user;$('appError').textContent='';products=[];closeModal();render();
+ if(!user)return;
+ $('who').textContent=user.email;$('migrate').hidden=!old().length;
+ stop=onSnapshot(col,snap=>{products=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.name.localeCompare(b.name,'th'));render()},fail);
+});
+$('login').onsubmit=async e=>{e.preventDefault();$('loginError').textContent='';
+ try{await signInWithEmailAndPassword(auth,$('email').value,$('pass').value);$('pass').value=''}
+ catch{$('loginError').textContent='เข้าสู่ระบบไม่ได้ ตรวจสอบอีเมล รหัสผ่าน และอินเทอร์เน็ต'}};
+$('logout').onclick=()=>signOut(auth);
+
+function render(){
+ const q=$('search').value.trim().toLowerCase(), shown=products.filter(p=>p.name.toLowerCase().includes(q));
+ $('items').textContent=products.length;$('units').textContent=products.reduce((s,p)=>s+p.qty,0);$('low').textContent=products.filter(p=>p.qty<=5).length;
+ const typed={};document.querySelectorAll('.step').forEach(i=>typed[i.dataset.id]=i.value);
+ const focus=document.activeElement?.classList.contains('step')?document.activeElement.dataset.id:null;
+ $('rows').innerHTML=shown.map(p=>`<tr><td>${p.image?`<img class="thumb" src="${esc(p.image)}" alt="">`:''}<b>${esc(p.name)}</b>${p.price!=null?`<div>${Number(p.price).toLocaleString('th-TH')} บาท</div>`:''}</td><td>${p.qty}</td><td><span class="pill ${p.qty<=5?'low':''}">${p.qty===0?'หมด':p.qty<=5?'ใกล้หมด':'มีสินค้า'}</span></td><td><div class="actions" data-id="${p.id}"><input class="step" data-id="${p.id}" type="number" min="1" step="1" value="${esc(typed[p.id]??'1')}" aria-label="จำนวนที่เพิ่มหรือลด"><button class="secondary" data-act="in">＋</button><button class="secondary" data-act="out">－</button><button class="secondary" data-act="edit">แก้ไข</button><button class="danger" data-act="del">ลบ</button></div></td></tr>`).join('');
+ if(focus)document.querySelector(`.step[data-id="${focus}"]`)?.focus();
+ $('empty').style.display=shown.length?'none':'block';
+ $('empty').textContent=products.length?'ไม่พบสินค้าที่ค้นหา':'ยังไม่มีสินค้า กด “เพิ่มสินค้า” เพื่อเริ่มต้น';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function open(p){editId=p?.id??null;editQty=p?.qty;newImage=null;$('photo').value='';showImage(p?.image);$('saveBtn').disabled=false;$('modalTitle').textContent=p?'แก้ไขสินค้า':'เพิ่มสินค้า';$('name').value=p?.name??'';$('qty').value=p?.qty??'';$('price').value=p?.price??'';$('modal').classList.add('show')}
+// ย่อรูปก่อนเก็บ เพื่อให้บันทึกใน Firestore ได้
+let newImage=null;
+function showImage(src){$('preview').hidden=!src;if(src)$('preview').src=src;else $('preview').removeAttribute('src')}
+$('photo').onchange=async()=>{
+ const file=$('photo').files[0];if(!file)return;
+ $('saveBtn').disabled=true;
+ const url=URL.createObjectURL(file), img=new Image();
+ try{img.src=url;await img.decode();
+  const k=Math.min(1,500/Math.max(img.width,img.height)), c=document.createElement('canvas');
+  c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+  newImage=c.toDataURL('image/jpeg',0.7);showImage(newImage);
+ }catch{alert('เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น');$('photo').value=''}
+ finally{URL.revokeObjectURL(url);$('saveBtn').disabled=false}
+};
+function closeModal(){$('modal').classList.remove('show')}
+$('search').oninput=render;$('add').onclick=()=>open();$('cancel').onclick=closeModal;
+$('saveBtn').onclick=()=>{
+ const name=$('name').value.trim(),qty=Number($('qty').value);
+ if(!name||$('qty').value===''||!Number.isInteger(qty)||qty<0){alert('กรุณากรอกชื่อสินค้าและจำนวนให้ถูกต้อง');return}
+ // ถ้าไม่ได้แก้จำนวน จะไม่เขียนทับยอดที่เครื่องอื่นเพิ่งปรับ
+ const price=$('price').value===''?null:Number($('price').value);
+ if(!$('price').validity.valid){alert('กรุณากรอกราคาให้ถูกต้อง');return}
+ const extra={price,...(newImage?{image:newImage}:{})};
+ const job=editId?updateDoc(doc(col,editId),qty===editQty?{name,...extra}:{name,qty,...extra}):addDoc(col,{name,qty,...extra});
+ $('appError').textContent='';job.catch(fail);closeModal();
+};
+$('rows').onclick=async e=>{
+ const act=e.target.dataset.act;if(!act)return;
+ const box=e.target.parentElement, p=products.find(x=>x.id===box.dataset.id), ref=doc(col,p.id);
+ $('appError').textContent='';
+ if(act==='edit')return open(p);
+ if(act==='del'){if(confirm(`ต้องการลบ "${p.name}" ใช่หรือไม่?`))deleteDoc(ref).catch(fail);return}
+ const n=Number(box.querySelector('.step').value);
+ if(!Number.isInteger(n)||n<1)return alert('กรุณาใส่จำนวนเต็มตั้งแต่ 1 ขึ้นไป');
+ try{await runTransaction(db,async t=>{
+   const snap=await t.get(ref);if(!snap.exists())return;
+   const next=snap.data().qty+(act==='in'?n:-n);
+   if(next<0)throw new Error('short');
+   t.update(ref,{qty:next})})}
+ catch(err){err.message==='short'?alert('สินค้าคงเหลือไม่พอ'):fail(err)}
+};
+$('migrate').onclick=async()=>{
+ if(!confirm('ย้ายข้อมูลเดิมขึ้นระบบ?'))return;
+ try{for(const p of old())await setDoc(doc(col,p.id),{name:p.name,qty:p.qty});localStorage.removeItem('clothesStockV2');$('migrate').hidden=true}catch(e){fail(e)}
+};
+</script>
+</body></html>
