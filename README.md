@@ -1,1 +1,1 @@
-# clothing-stock
+# clothing-stock stock
